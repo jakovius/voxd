@@ -17,7 +17,6 @@ Hit your <span style="color:#FF4500">**hotkey shortcut**</span> -> speak -> hotk
 - Fedora 42 / KDE
 - Pop!_OS 22 / COSMIC
 - Mint 22 / Cinnamon
-- openSUSE / Leap 15.6
 
 
 ## Highlights
@@ -76,14 +75,6 @@ sudo pacman -U ./voxd-*-x86_64.pkg.tar.zst    # or the arm64 counterpart if on a
 ```
 
 ---
-
-#### **openSUSE (.rpm)**
-
-```bash
-# Refresh repositories and install the downloaded .rpm package with dependency resolution:
-sudo zypper refresh
-sudo zypper install --force-resolution ./voxd-*-x86_64.rpm   # or the arm64 counterpart if on an ARM device
-```
 
 #### Alternatively: Download the source or clone the repo, and run the setup:  
 
@@ -358,7 +349,7 @@ audio_input_device: "pulse"   # or a specific device name or index
 
 - If no `pulse` device:
   - Debian/Ubuntu: `sudo apt install alsa-plugins pavucontrol` (ensure `pulseaudio` or `pipewire-pulse` is active)
-  - Fedora/openSUSE: `sudo dnf install alsa-plugins-pulseaudio pavucontrol` (ensure `pipewire-pulseaudio` is active)
+  - Fedora: `sudo dnf install alsa-plugins-pulseaudio pavucontrol` (ensure `pipewire-pulseaudio` is active)
   - Arch: `sudo pacman -S alsa-plugins pipewire-pulse pavucontrol`
 
 - If 16 kHz fails on ALSA: VOXD will retry with the device default rate and with `pulse` when available.
@@ -388,11 +379,6 @@ sudo apt remove voxd
 - **Fedora**
 ```bash
 sudo dnf remove -y voxd
-```
-
-- **openSUSE**
-```bash
-sudo zypper --non-interactive remove voxd
 ```
 
 - **Arch**

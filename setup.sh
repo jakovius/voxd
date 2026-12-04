@@ -2,7 +2,7 @@
 # =============================================================================
 #  VOXD – one-shot installer / updater
 #
-#  • Installs system packages        (apt | dnf | pacman – auto-detected)
+#  • Installs system packages        (apt | dnf | pacman | zypper – auto-detected)
 #  • Creates / re-uses Python venv    (.venv)
 #  • Installs Python dependencies & VOXD itself (editable)
 #  • Clones + builds whisper.cpp      → whisper.cpp/build/bin/whisper-cli
@@ -167,6 +167,7 @@ need_compiler() {
         fi
       fi ;;
     pacman)sudo pacman -Sy --noconfirm base-devel ;;
+    zypper)sudo zypper install -y gcc gcc-c++ make ;;
 esac
 }
 
@@ -182,7 +183,9 @@ elif command -v dnf   >/dev/null; then
      PM=dnf   ; INSTALL="sudo dnf install -y"
 elif command -v pacman>/dev/null; then
      PM=pacman; INSTALL="sudo pacman -S --noconfirm"
-else die "Unsupported distro – need apt, dnf/dnf5 or pacman."; fi
+elif command -v zypper >/dev/null; then
+     PM=zypper; INSTALL="sudo zypper install -y"
+else die "Unsupported distro – need apt, dnf/dnf5, pacman or zypper."; fi
 msg "Package manager: $PM"
 
 # ────────────────── Pre-flight: ensure curl, git & internet ──────────────────────
@@ -193,6 +196,7 @@ for cmd in curl git; do
       apt)   sudo apt update -qq && sudo apt install -y "$cmd" ;;
       dnf|dnf5) sudo $PM install -y "$cmd" ;;
       pacman) sudo pacman -Sy --noconfirm "$cmd" ;;
+      zypper) sudo zypper install -y "$cmd" || true ;;
     esac
   fi
 done
@@ -234,6 +238,12 @@ case "$PM" in
                  base-devel python-virtualenv \
                  xcb-util-cursor xcb-util-wm portaudio )
       ;;
+  zypper)
+      SYS_DEPS=( git ffmpeg gcc gcc-c++ make cmake curl xclip xsel wl-clipboard xdotool \
+                 python3 python3-devel \
+                 libxcb-cursor0 libxcb-xinerama0 \
+                 libportaudio2 portaudio-devel )
+      ;;
 esac
 
 # Append SELinux dev package when needed (Fedora only)
@@ -270,7 +280,7 @@ install_ydotool_prebuilt() {
         tmp=$(mktemp --suffix=.deb)
         curl -L -o "$tmp" "$url" && sudo dpkg -i "$tmp"
         ;;
-    dnf|dnf5)
+    dnf|dnf5|zypper)
         local url tmp
         url=$(get_latest_ydotool_asset rpm) || return 1
         [[ -z "$url" ]] && return 1
@@ -285,7 +295,8 @@ install_ydotool_pkg() {
   case "$PM" in
     apt)   $INSTALL ydotool   && return 0 ;;
     dnf|dnf5) $INSTALL ydotool   && return 0 ;;
-    pacman)$INSTALL ydotool   && return 0 || true ;;   # Arch users might use AUR
+    pacman)$INSTALL ydotool   && return 0 || true ;;
+    zypper)$INSTALL ydotool   && return 0 ;;
   esac
   return 1
 }
@@ -330,6 +341,7 @@ ensure_ydotool() {
         apt)   sudo apt remove -y ydotool 2>/dev/null || true ;;
         dnf|dnf5) sudo $PM remove -y ydotool 2>/dev/null || true ;;
         pacman)sudo pacman -R --noconfirm ydotool 2>/dev/null || true ;;
+        zypper)sudo zypper remove -y ydotool 2>/dev/null || true ;;
       esac
     fi
     
@@ -346,6 +358,7 @@ ensure_ydotool() {
         apt)   sudo apt remove -y ydotool 2>/dev/null || true ;;
         dnf|dnf5) sudo $PM remove -y ydotool 2>/dev/null || true ;;
         pacman)sudo pacman -R --noconfirm ydotool 2>/dev/null || true ;;
+        zypper)sudo zypper remove -y ydotool 2>/dev/null || true ;;
       esac
     fi
     
@@ -366,6 +379,7 @@ ensure_ydotool() {
           apt)   build_deps=(libevdev-dev libudev-dev libconfig++-dev libboost-program-options-dev) ;;
           dnf|dnf5) build_deps=(libevdev-devel libudev-devel libconfig++-devel boost-program-options-devel) ;;
           pacman)build_deps=(libevdev libconfig++ boost) ;;
+          zypper)build_deps=(libevdev-devel systemd-devel libconfig++-devel boost-devel) ;;
         esac
         $INSTALL "${build_deps[@]}"
         install_ydotool_src
@@ -516,6 +530,7 @@ else
         case "$pkg" in
           xcb-util-cursor-devel) install_pkg "$pkg" xcb-util-cursor ;;  # Fedora alias
           xcb-util-wm-devel)     install_pkg "$pkg" xcb-util-wm     ;;
+          ffmpeg)                install_pkg "$pkg" ffmpeg-7       ;;  # openSUSE ships versioned ffmpeg
           *)                     msg "⚠️  Could not install $pkg (may be obsolete on this distro)" ;;
         esac
     done
@@ -1091,8 +1106,15 @@ if ! command -v pipx >/dev/null; then
       if ! sudo pacman -S --noconfirm pipx; then
         sudo pacman -S --noconfirm python-pipx || true
       fi ;;
+    zypper)
+      # openSUSE may package pipx per Python version (e.g. python313-pipx)
+      if ! sudo zypper install -y pipx; then
+        pipx_pkg=$(zypper --non-interactive search --type package pipx 2>/dev/null \
+                   | awk '{print $3}' | grep -Ex 'python[0-9]+-pipx' | tail -n1 || true)
+        [[ -n "$pipx_pkg" ]] && sudo zypper install -y "$pipx_pkg" || true
+      fi ;;
   esac
-  pipx ensurepath
+  command -v pipx >/dev/null && pipx ensurepath || true
   export PATH="$HOME/.local/bin:$PATH"
   # Refresh current shell PATH for the remainder of this script
   # Handle Fedora bashrc unbound variable issue
