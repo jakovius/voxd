@@ -117,7 +117,10 @@ def _mic_autoset_if_enabled(cfg):
 def _get_version() -> str:
     """Get version from metadata, git tags, or pyproject.toml fallback."""
     try:
-        return importlib.metadata.version("voxd")
+        version = importlib.metadata.version("voxd")
+        if version == "0.0.0":  # pyproject.toml placeholder of source installs
+            raise ValueError(version)
+        return version
     except Exception:
         # Fallback 1: Get from git tags (for dev/source installs)
         try:
